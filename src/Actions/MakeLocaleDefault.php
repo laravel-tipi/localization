@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tipi\Localization\Actions;
 
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\DatabaseConfig;
 use Tipi\Localization\Contexts\LocaleContextDefinition;
 use Tipi\Localization\Database\LocalizationDatabase;
 use Tipi\Localization\Exceptions\InvalidLocaleOperationException;
@@ -25,7 +25,7 @@ final readonly class MakeLocaleDefault
     public function __construct(
         private LocalizationDatabase $database,
         private LocaleContexts $contexts,
-        private LocalizationConfig $config,
+        private DatabaseConfig $config,
     ) {}
 
     /**
@@ -57,7 +57,7 @@ final readonly class MakeLocaleDefault
             if ($missing->isNotEmpty() && ! $this->database->contextsAreStored()) {
                 throw new InvalidLocaleOperationException(
                     "Locale [{$code}] cannot be the default because these contexts do not include it: "
-                    .$missing->keys()->implode(', ').'. Add it to their "locales" in config/localization.php first.',
+                    .$missing->keys()->implode(', ').'. Add it to their "locales" in [tipi.localization.contexts.definitions] first.',
                 );
             }
 

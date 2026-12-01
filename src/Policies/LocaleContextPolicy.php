@@ -10,7 +10,8 @@ use Tipi\Localization\Models\LocaleContext;
 
 /**
  * Denies everything unless the user is granted the "manage-localization"
- * gate ability. Replace it through config('localization.policies.context').
+ * gate ability. Replace it with Gate::policy(LocaleContext::class, ...) or a
+ * policy Laravel discovers for your own model class.
  */
 class LocaleContextPolicy
 {

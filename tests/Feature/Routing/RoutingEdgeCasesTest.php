@@ -17,6 +17,7 @@ use Tipi\Localization\Tests\Fixtures\Wine;
 use Tipi\Localization\Tests\Fixtures\WineController;
 
 beforeEach(function () {
+    $this->useDatabase();
     Schema::dropIfExists('wines');
     Schema::create('wines', function (Blueprint $table) {
         $table->id();

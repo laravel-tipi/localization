@@ -11,8 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Tipi\Localization\Config\LocalizationConfig;
-use Tipi\Localization\Exceptions\InvalidLocaleConfigurationException;
+use Tipi\Localization\Config\SwitchRouteConfig;
+use Tipi\Localization\Exceptions\InvalidLocalizationConfigurationException;
 use Tipi\Localization\Exceptions\UnsupportedLocaleException;
 use Tipi\Localization\Routing\LocalizedRouteName;
 use Tipi\Localization\Routing\LocalizedRouteRegistrar;
@@ -35,7 +35,7 @@ final readonly class Localization
         private LocalizedRouteRegistrar $registrar,
         private LocalizedUrlGenerator $urls,
         private UrlGenerator $url,
-        private LocalizationConfig $config,
+        private SwitchRouteConfig $switchRoute,
         private Application $app,
     ) {}
 
@@ -183,10 +183,8 @@ final readonly class Localization
      */
     public function switchUrl(string|Locale $locale, ?string $context = null): string
     {
-        if (! $this->config->switchRouteEnabled) {
-            throw new InvalidLocaleConfigurationException(
-                'the locale switch route is disabled ([switch_route.enabled] is false).',
-            );
+        if (! $this->switchRoute->enabled) {
+            throw InvalidLocalizationConfigurationException::switchRouteDisabled();
         }
 
         $context = $this->context($context);
@@ -196,7 +194,7 @@ final readonly class Localization
             ? $this->currentUrl($locale, absolute: false)
             : null;
 
-        return $this->url->route($this->config->switchRouteName, array_filter([
+        return $this->url->route($this->switchRoute->name, array_filter([
             'locale' => $locale->code,
             'redirect' => $redirect ?? $this->request()->getRequestUri(),
             'context' => $context->name === $this->contexts->default()->name ? null : $context->name,

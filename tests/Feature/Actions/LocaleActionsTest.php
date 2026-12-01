@@ -23,11 +23,11 @@ use Tipi\Support\Enums\TextDirection;
 
 function useDatabaseContexts(array $contexts): void
 {
-    test()->configureLocalization(['contexts_driver' => 'database', 'contexts' => $contexts]);
+    test()->configureLocalization(['contexts.driver' => 'database', 'contexts.definitions' => $contexts]);
 }
 
 describe('creating', function () {
-    beforeEach(fn () => $this->configureLocalization(['locales_driver' => 'database']));
+    beforeEach(fn () => $this->configureLocalization(['locales.driver' => 'database']));
 
     it('makes the first locale the active default and appends later ones inactive', function () {
         $en = resolve(CreateLocale::class)->execute(new CreateLocaleData('en', 'English', 'English', 'EN', 'GB'));
@@ -125,7 +125,7 @@ describe('default locale and contexts', function () {
 
     it('rejects the change when a config context does not include the new default', function () {
         $this->useDatabaseLocales(['en', 'ka', 'ru']);
-        $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka']]]]);
+        $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
 
         expect(fn () => resolve(MakeLocaleDefault::class)->execute('ru'))
             ->toThrow(InvalidLocaleOperationException::class, 'these contexts do not include it: admin');
@@ -135,7 +135,7 @@ describe('default locale and contexts', function () {
 
     it('allows it when every config context includes the new default', function () {
         $this->useDatabaseLocales(['en', 'ka', 'ru']);
-        $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka']]]]);
+        $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
 
         resolve(MakeLocaleDefault::class)->execute('ka');
 
@@ -154,7 +154,7 @@ describe('default locale and contexts', function () {
 
     it('rejects deactivating a locale that is a context default', function () {
         $this->useDatabaseLocales(['en', 'ka']);
-        $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
+        $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
 
         resolve(DeactivateLocale::class)->execute('ka');
     })->throws(InvalidLocaleOperationException::class, 'default of the [admin] context');
@@ -175,7 +175,7 @@ describe('deleting', function () {
 
     it('rejects deleting a locale listed by a config context', function () {
         $this->useDatabaseLocales(['en', 'ru'], inactive: ['ru']);
-        $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ru']]]]);
+        $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ru']]]]);
 
         resolve(DeleteLocale::class)->execute('ru');
     })->throws(InvalidLocaleOperationException::class, 'Remove it there first');
@@ -200,7 +200,7 @@ it('B20: orders database locales deterministically by position, then code', func
 });
 
 it('turns a concurrent "first locale" race into a clear exception', function () {
-    $this->configureLocalization(['locales_driver' => 'database']);
+    $this->configureLocalization(['locales.driver' => 'database']);
 
     // Another process creates the default between our check and our insert.
     Locale::creating(function (Locale $locale) {

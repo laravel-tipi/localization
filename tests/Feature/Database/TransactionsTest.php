@@ -42,19 +42,12 @@ function storedState(): array
  */
 function useSecondaryLocales(string $contextModel, string $contextsDriver = 'database'): void
 {
-    config()->set('database.connections.secondary', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
-
     test()->configureLocalization([
-        'locales_driver' => 'database',
-        'contexts_driver' => $contextsDriver,
-        'models' => ['locale' => SecondaryLocale::class, 'context' => $contextModel],
+        'locales.driver' => 'database',
+        'contexts.driver' => $contextsDriver,
+        'database.models.locale' => SecondaryLocale::class,
+        'database.models.context' => $contextModel,
     ]);
-
-    (require __DIR__.'/../../../database/migrations/create_locales_table.php')->up();
-
-    if ($contextModel === SecondaryLocaleContext::class) {
-        (require __DIR__.'/../../../database/migrations/create_locale_contexts_tables.php')->up();
-    }
 
     foreach (['en' => true, 'ka' => false, 'ru' => false] as $code => $default) {
         DB::connection('secondary')->table('languages')->insert([
@@ -75,7 +68,7 @@ describe('locales and contexts on one shared connection', function () {
 
         expect(DB::connection('secondary')->table('languages')->where('is_default', true)->value('code'))->toBe('ru')
             ->and(DB::connection('secondary')->table('locale_context_locales')->where('context', 'admin')->orderBy('locale')->pluck('locale')->all())->toBe(['en', 'ka', 'ru'])
-            ->and(DB::table('locale_contexts')->count())->toBe(0);
+            ->and(DB::getSchemaBuilder()->hasTable('locale_contexts'))->toBeFalse();
     });
 
     it('rolls back every context already updated when a later one fails', function () {

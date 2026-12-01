@@ -7,7 +7,7 @@ namespace Tipi\Localization\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\RoutingConfig;
 use Tipi\Localization\LocaleContexts;
 use Tipi\Localization\LocaleNegotiator;
 use Tipi\Localization\Routing\LocalizedRouteName;
@@ -26,15 +26,15 @@ final readonly class NegotiateRootLocale
         private LocaleContexts $contexts,
         private LocaleNegotiator $negotiator,
         private LocalizedUrlGenerator $urls,
-        private LocalizationConfig $config,
+        private RoutingConfig $routing,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         if (
-            ! $this->config->negotiateRootLocale
+            ! $this->routing->negotiateRootLocale
             || ! $request->isMethodSafe()
-            || $request->route()?->getName() !== LocalizedRouteName::unprefixed($this->config->rootRoute)
+            || $request->route()?->getName() !== LocalizedRouteName::unprefixed($this->routing->rootRoute)
         ) {
             return $next($request);
         }
@@ -44,7 +44,7 @@ final readonly class NegotiateRootLocale
 
         $response = $context->isDefault($locale)
             ? $next($request)
-            : redirect()->to($this->urls->route($this->config->rootRoute, locale: $locale));
+            : redirect()->to($this->urls->route($this->routing->rootRoute, locale: $locale));
 
         $response->setVary(['Accept-Language', 'Cookie'], false);
 

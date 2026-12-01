@@ -61,7 +61,7 @@ final readonly class DeleteLocale
 
         if (! $definition->persisted && $definition->locales !== null && in_array($code, $definition->locales, true)) {
             throw new InvalidLocaleOperationException(
-                "Locale [{$code}] is listed by the [{$definition->name}] context in config/localization.php. Remove it there first.",
+                "Locale [{$code}] is listed by the [{$definition->name}] context in [tipi.localization.contexts.definitions]. Remove it there first.",
             );
         }
     }

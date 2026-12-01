@@ -33,7 +33,7 @@ final readonly class DeleteLocaleContext
 
             if ($definition->required) {
                 throw new InvalidLocaleOperationException(
-                    "Locale context [{$name}] is declared in config/localization.php and cannot be deleted.",
+                    "Locale context [{$name}] is declared in [tipi.localization.contexts.definitions] and cannot be deleted.",
                 );
             }
 

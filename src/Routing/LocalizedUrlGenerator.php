@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\RoutingConfig;
 use Tipi\Localization\Exceptions\InvalidLocalizedRouteException;
 use Tipi\Localization\LocaleContext;
 use Tipi\Localization\LocaleContexts;
@@ -27,7 +27,7 @@ final readonly class LocalizedUrlGenerator
     public function __construct(
         private UrlGenerator $url,
         private LocaleContexts $contexts,
-        private LocalizationConfig $config,
+        private RoutingConfig $routing,
         private Application $app,
         private Router $router,
     ) {}
@@ -75,7 +75,7 @@ final readonly class LocalizedUrlGenerator
         $context = $this->contexts->default();
         $locale = $this->localeFor($context, $locale);
 
-        if ($this->config->hideDefaultLocale && $context->isDefault($locale)) {
+        if ($this->routing->hideDefaultLocale && $context->isDefault($locale)) {
             return $this->url->route(LocalizedRouteName::unprefixed($name), $parameters, $absolute);
         }
 

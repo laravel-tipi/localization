@@ -6,7 +6,7 @@ namespace Tipi\Localization;
 
 use Illuminate\Contracts\Cookie\QueueingFactory as CookieJar;
 use Illuminate\Http\Request;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\PreferenceConfig;
 use Tipi\Support\Locale;
 
 /**
@@ -20,7 +20,7 @@ use Tipi\Support\Locale;
 final readonly class LocalePreferences
 {
     public function __construct(
-        private LocalizationConfig $config,
+        private PreferenceConfig $config,
         private CookieJar $cookies,
     ) {}
 
@@ -47,7 +47,7 @@ final readonly class LocalePreferences
         }
 
         $this->cookies->queue(
-            $this->cookies->make($name, $locale->code, $this->config->preferenceMinutes),
+            $this->cookies->make($name, $locale->code, $this->config->minutes),
         );
     }
 
@@ -64,6 +64,6 @@ final readonly class LocalePreferences
 
     public function cookieName(LocaleContext $context): string
     {
-        return "{$this->config->preferenceCookie}_{$context->name}";
+        return "{$this->config->cookie}_{$context->name}";
     }
 }

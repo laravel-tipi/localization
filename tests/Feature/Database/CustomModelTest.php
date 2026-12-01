@@ -11,14 +11,10 @@ use Tipi\Localization\Rules\LocaleRules;
 use Tipi\Localization\Tests\Fixtures\SecondaryLocale;
 
 beforeEach(function () {
-    config()->set('database.connections.secondary', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
-
     $this->configureLocalization([
-        'locales_driver' => 'database',
-        'models' => ['locale' => SecondaryLocale::class],
+        'locales.driver' => 'database',
+        'database.models.locale' => SecondaryLocale::class,
     ]);
-
-    (require __DIR__.'/../../../database/migrations/create_locales_table.php')->up();
 });
 
 it('B13: uses the custom model table and connection everywhere', function () {
@@ -26,7 +22,7 @@ it('B13: uses the custom model table and connection everywhere', function () {
     resolve(CreateLocale::class)->execute(new CreateLocaleData('ka', 'Georgian', 'ქართული', active: true));
 
     expect(DB::connection('secondary')->table('languages')->count())->toBe(2)
-        ->and(DB::table('locales')->count())->toBe(0)
+        ->and(DB::getSchemaBuilder()->hasTable('locales'))->toBeFalse()
         ->and(Localization::locales()->activeCodes())->toBe(['en', 'ka']);
 
     $validator = Validator::make(

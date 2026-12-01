@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Gate;
 use Tipi\Localization\Models\Locale;
 use Tipi\Localization\Models\LocaleContext;
 use Tipi\Localization\Policies\LocalePolicy;
+use Tipi\Localization\Tests\Fixtures\SecondaryLocale;
 
 function policyUser(): User
 {
@@ -41,3 +42,24 @@ it('respects Gate::before callbacks', function () {
 
     expect(Gate::forUser(policyUser())->allows('delete', new Locale))->toBeTrue();
 });
+
+it('applies the package policies to custom models', function () {
+    Gate::define(LocalePolicy::ABILITY, fn () => true);
+
+    expect(Gate::forUser(policyUser())->allows('update', new SecondaryLocale))->toBeTrue()
+        ->and(Gate::getPolicyFor(SecondaryLocale::class))->toBeInstanceOf(LocalePolicy::class);
+});
+
+it('lets the application replace the package policies', function () {
+    Gate::policy(Locale::class, AllowEverything::class);
+
+    expect(Gate::forUser(policyUser())->allows('delete', new Locale))->toBeTrue();
+});
+
+final class AllowEverything
+{
+    public function delete(): bool
+    {
+        return true;
+    }
+}

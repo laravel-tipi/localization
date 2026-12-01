@@ -11,7 +11,7 @@ Locales, locale contexts and localized routing for Laravel 13.
 ## Requirements
 
 - PHP 8.5+, Laravel 13+
-- For the database drivers: SQLite, MySQL, MariaDB or PostgreSQL
+- For the database drivers: MySQL 8.4, PostgreSQL 15+ or SQLite 3.37+ (the engines [laravel-tipi/db-schema](https://github.com/laravel-tipi/db-schema) supports)
 
 ## Installation
 
@@ -20,21 +20,66 @@ composer require laravel-tipi/localization
 php artisan vendor:publish --tag=localization-config
 ```
 
-Using a database driver (for locales or contexts)? Publish and run the migrations:
+The configuration is published to `config/tipi/localization.php` and read under the `tipi.localization` key (see [Configuration](#configuration)).
+
+### Database tables
+
+The `config` drivers need no database. For a `database` driver (locales or contexts), the package declares its tables as [DB Schema](https://github.com/laravel-tipi/db-schema) schema classes and registers them for the drivers you configured. Your application generates and runs the migrations:
 
 ```bash
-php artisan vendor:publish --tag=localization-migrations
+php artisan schema:generate   # review the plan; writes a migration, snapshots and history
 php artisan migrate
 ```
 
-The package does not run migrations automatically. Two migrations are published, and together they are the complete schema:
+The package ships no migrations. The generated migration belongs to your application (commit it with the snapshots in `database/schemas`), and `php artisan schema:status` reports drift between the declarations and the live database.
 
-| Migration | Purpose |
-|---|---|
-| `create_locales_table` | `locales` table, with a database-level "at most one default" constraint (a partial unique index on SQLite and PostgreSQL, a unique generated column on MySQL and MariaDB) |
-| `create_locale_contexts_tables` | `locale_contexts` and `locale_context_locales` (only needed with the `database` contexts driver) |
+| Schema class | Table | Registered for |
+|---|---|---|
+| `Schemas\LocaleSchema` | `locales` | the `database` locales driver |
+| `Schemas\LocaleContextSchema` | `locale_contexts` | the `database` contexts driver |
+| `Schemas\LocaleContextMembershipSchema` | `locale_context_locales` | the `database` contexts driver |
 
-Supported databases: SQLite, MySQL, MariaDB and PostgreSQL.
+The tables follow the configured models: their `$table`, `$connection` and (for memberships) `membershipTable()`. The database enforces the integrity rules itself, on every engine:
+
+| Rule | MySQL | PostgreSQL / SQLite |
+|---|---|---|
+| At most one default locale, also between concurrent transactions | conditional unique index `tipi_localization_one_default` (an invisible generated column and a unique index) | partial unique index `tipi_localization_one_default` |
+| Text direction is `ltr` or `rtl` | `ENUM('ltr', 'rtl')` | `varchar` with a CHECK constraint |
+| `position` is never negative | CHECK constraint | CHECK constraint |
+| Keys | primary keys on `locales.code`, `locale_contexts.name` and `(context, locale)` | same |
+| Memberships belong to a context | foreign key, deleted with the context | same |
+
+The conditional unique index has a fixed name that names the package rather than a table, because DB Schema needs an explicit name for it and attribute arguments cannot follow the configured table name.
+
+Memberships are not foreign keys to the locales table: the locales may come from configuration or another connection.
+
+**SQLite connections must enable foreign keys** for the database to enforce the membership key and its cascade: Laravel runs `PRAGMA foreign_keys` only when the connection sets `foreign_key_constraints` (`true` in Laravel's default `config/database.php`, from `DB_FOREIGN_KEYS`), and SQLite's own default is off. The management actions keep memberships consistent either way; direct writes are only checked when the option is enabled. MySQL and PostgreSQL always enforce foreign keys.
+
+**Owning the tables.** To declare the tables yourself (for example to add columns), disable the registration and extend the abstract column classes, as DB Schema's [package contract](https://github.com/laravel-tipi/db-schema/blob/main/docs/packages.md) describes:
+
+```php
+// config/tipi/localization.php
+'database' => ['register_schemas' => false],
+```
+
+```php
+namespace App\Schemas;
+
+use Tipi\DbSchema\Attributes\Column;
+use Tipi\DbSchema\Attributes\Table;
+use Tipi\Localization\Schemas\LocaleColumns;
+
+#[Table('locales')]
+class LocaleSchema extends LocaleColumns
+{
+    #[Column(length: 120)]
+    public ?string $flag;
+}
+```
+
+`LocaleColumns`, `LocaleContextColumns` and `LocaleContextMembershipColumns` are the supported extension points. The membership table's foreign key references `LocaleContextSchema::class`, so it follows the contexts table whichever class declares it.
+
+**Changing a driver to `config`, disabling `register_schemas`, or changing a table name or connection** after the tables exist never drops anything by itself: the tables are no longer declared, and `schema:generate` refuses until you decide, either `--resolve=<table>=drop` (deleting the rows) or `php artisan schema:snapshot <table> --forget` (keeping the table unmanaged). A changed table name or connection is not a rename or a move: `schema:generate` sees a removed table and a new one (see [DB Schema: configuration changes after adoption](https://github.com/laravel-tipi/db-schema/blob/main/docs/packages.md#configuration-changes-after-adoption)).
 
 ## Concepts
 
@@ -61,31 +106,47 @@ Application code works with immutable domain objects, whichever driver stores th
 
 Eloquent models live only in `Tipi\Localization\Models` (`Models\Locale`, `Models\LocaleContext`). They are the persistence layer for the `database` drivers, and are what the management actions, policies and admin UIs work with. Everything else reads the domain objects (`Models\Locale::toLocale()` converts one).
 
+## Configuration
+
+`config/tipi/localization.php` has five groups:
+
+| Group | Options |
+|---|---|
+| `locales` | `driver` (`config` or `database`), `default`, `definitions` |
+| `contexts` | `driver` (`config` or `database`), `default` (the default context), `definitions` |
+| `routing` | `hide_default_locale`, `negotiate_root_locale`, `root_route`, `switch` (`enabled`, `uri`, `name`, `middleware`) |
+| `preference` | `cookie`, `minutes` |
+| `database` | `register_schemas`, `models` (`locale`, `context`) |
+
+A published file may override single options: every group (and `routing.switch`, `database.models`) is merged key by key with the package defaults, before `config:cache` caches the result. Lists (`definitions`, `middleware`) are replaced as a whole.
+
+The configuration is validated when it is first used, and wrong values are rejected rather than cast (`'true'` is not a boolean, `'60'` is not a number of minutes). Unknown keys are errors, so a misspelled option or a key of an earlier version does not go unnoticed. Errors throw `InvalidLocalizationConfigurationException` naming the key. Each group is available from the container as an immutable object (`Config\LocalizationConfig` and its `LocalesConfig`, `ContextsConfig`, `RoutingConfig`, `SwitchRouteConfig`, `PreferenceConfig` and `DatabaseConfig`).
+
 ## Locales
 
 ### Config driver (default)
 
 ```php
-// config/localization.php
-'locales_driver' => 'config',
-
+// config/tipi/localization.php
 'locales' => [
-    ['code' => 'en', 'name' => 'English', 'native_name' => 'English', 'native_abbreviation' => 'EN', 'country_code' => 'GB'],
-    ['code' => 'ka', 'name' => 'Georgian', 'native_name' => 'ქართული', 'native_abbreviation' => 'ქა', 'country_code' => 'GE'],
-    ['code' => 'ar', 'name' => 'Arabic', 'native_name' => 'العربية', 'text_direction' => 'rtl'],
+    'driver' => 'config',
+    'default' => 'en',
+    'definitions' => [
+        ['code' => 'en', 'name' => 'English', 'native_name' => 'English', 'native_abbreviation' => 'EN', 'country_code' => 'GB'],
+        ['code' => 'ka', 'name' => 'Georgian', 'native_name' => 'ქართული', 'native_abbreviation' => 'ქა', 'country_code' => 'GE'],
+        ['code' => 'ar', 'name' => 'Arabic', 'native_name' => 'العربية', 'text_direction' => 'rtl'],
+    ],
 ],
-
-'default_locale' => 'en',
 ```
 
-Every configured locale is active, and the array order is the display order. The configuration is validated on first use. Mistakes such as a typo in a driver name, an invalid code, a duplicate code or an unknown default throw `InvalidLocaleConfigurationException` with an explanation.
+Every configured locale is active, and the list order is the display order. The locales are checked with the same rules as the management actions when the registry is first read: an invalid code, a duplicate code or an unknown default throws `InvalidLocalizationConfigurationException` naming the entry.
 
 **Locale codes** follow a practical BCP 47 subset: `en`, `eng`, `en-US`, `en-001`, `zh-Hans`, `zh-Hans-CN` (at most 12 characters). `native_abbreviation` is up to 3 characters, `country_code` is two uppercase letters, and `text_direction` is `ltr` (the default) or `rtl`.
 
 ### Database driver
 
 ```php
-'locales_driver' => 'database',
+'locales' => ['driver' => 'database'],
 ```
 
 Locales live in the `locales` table and are managed with the actions described under "Managing locales". They are ordered by `position`, then `code`.
@@ -121,22 +182,23 @@ $locale->isDefault();        // the GLOBAL default; for a context use $context->
 ## Contexts
 
 ```php
-// config/localization.php
-'contexts_driver' => 'config',
-'default_context' => 'web',
-
+// config/tipi/localization.php
 'contexts' => [
-    'web' => [
-        'locales' => '*',            // every active locale
-    ],
-    'admin' => [
-        'locales' => ['en', 'ka'],
-        'default' => 'en',           // optional; omitted means "follow the global default"
+    'driver' => 'config',
+    'default' => 'web',
+    'definitions' => [
+        'web' => [
+            'locales' => '*',            // every active locale
+        ],
+        'admin' => [
+            'locales' => ['en', 'ka'],
+            'default' => 'en',           // optional; omitted means "follow the global default"
+        ],
     ],
 ],
 ```
 
-With no `contexts` at all, the package provides a single `web` context that contains every active locale. That matches the behavior of an application without contexts.
+With no context definitions at all, the package provides a single `web` context that contains every active locale. That matches the behavior of an application without contexts.
 
 **Invariants**, enforced when a context is resolved and before one is stored:
 
@@ -146,7 +208,7 @@ With no `contexts` at all, the package provides a single `web` context that cont
 4. Inactive locales are never offered, even when a context lists them.
 5. A stored context default must be active.
 
-A violation throws `InvalidLocaleContextException`, naming the context and the rule. The default context (`default_context`) always exists. It is used by localized routes, console commands and queued jobs.
+A violation throws `InvalidLocaleContextException`, naming the context and the rule. The default context (`contexts.default`) always exists. It is used by localized routes, console commands and queued jobs.
 
 ```php
 $admin = Localization::context('admin');
@@ -187,12 +249,12 @@ The middleware makes the context current and sets the application locale to the 
 ### Database-backed contexts
 
 ```php
-'contexts_driver' => 'database',
+'contexts' => ['driver' => 'database', /* ... */],
 ```
 
 The two drivers are independent: config-defined locales can be combined with database-managed contexts, and the reverse.
 
-**Source of truth.** With the database driver, the `locale_contexts` tables own the context definitions. Contexts listed in `config('localization.contexts')`, plus the default context, are **declared** contexts:
+**Source of truth.** With the database driver, the `locale_contexts` tables own the context definitions. Contexts listed in `contexts.definitions`, plus the default context, are **declared** contexts:
 
 - They always exist. Until a row is stored for them, their config definition is used. Reading never writes to the database.
 - Their first `UpdateLocaleContext` stores a row, and from then on the stored definition is used.
@@ -225,7 +287,7 @@ All context actions validate the invariants, run in a transaction, lock the glob
 
 ## Global default vs context defaults
 
-- The **global default** (`default_locale`, or the `is_default` row) must be in every context.
+- The **global default** (`locales.default`, or the `is_default` row) must be in every context.
 - A **context default** is the language an interface falls back to. For example, the site may default to `ka` while the admin defaults to `en`.
 - Localized URLs hide the **default context's default** (see below).
 
@@ -249,7 +311,7 @@ Localization::routes(function () {
 });
 ```
 
-With `en` as the default context's default and `hide_default_locale => true`:
+With `en` as the default context's default and `routing.hide_default_locale` enabled:
 
 | URL | Result |
 |---|---|
@@ -259,7 +321,7 @@ With `en` as the default context's default and `hide_default_locale => true`:
 | `POST /en/contact` | handled in English (never redirected) |
 | `/fr/wines/10` (unknown or inactive) | `404` |
 
-With `hide_default_locale => false`, every locale is prefixed (`/en/wines`), unprefixed localized URLs return 404, and `/` redirects to the root route (`root_route`) in the default or negotiated locale.
+With `routing.hide_default_locale` disabled, every locale is prefixed (`/en/wines`), unprefixed localized URLs return 404, and `/` redirects to the root route (`routing.root_route`) in the default or negotiated locale.
 
 Rules and caveats:
 
@@ -334,7 +396,7 @@ Localization::hasRoute('wines.show');
 
 ## Switching and remembering the locale
 
-The package registers `GET /locale/{locale}` (named `localization.switch`, in the `web` middleware group). It records the choice for the context and redirects to a **same-site path only**: absolute URLs, `//host`, backslashes and control characters fall back to `/`.
+The package registers `GET /locale/{locale}` (named `localization.switch`, in the `web` middleware group; see `routing.switch`). It records the choice for the context and redirects to a **same-site path only**: absolute URLs, `//host`, backslashes and control characters fall back to `/`.
 
 ```blade
 <nav>
@@ -369,8 +431,10 @@ Localization::forgetPreference('admin');
 ### Root negotiation
 
 ```php
-'negotiate_root_locale' => true,
-'root_route' => 'home',
+'routing' => [
+    'negotiate_root_locale' => true,
+    'root_route' => 'home',
+],
 ```
 
 A request for the unprefixed root route is redirected according to the preference for the default context, then `Accept-Language`, and is served as-is when the result is the default. Only that route is negotiated. Responses carry `Vary: Accept-Language, Cookie`. Because the switch endpoint records explicit choices, a visitor who picks the default language is not redirected away again.
@@ -430,13 +494,15 @@ For forms, `LocaleRules::create()`, `LocaleRules::update()`, `LocaleRules::attri
 ### Custom models
 
 ```php
-'models' => [
-    'locale' => App\Models\Language::class,       // must extend Tipi\Localization\Models\Locale
-    'context' => App\Models\LanguageContext::class, // must extend Tipi\Localization\Models\LocaleContext
+'database' => [
+    'models' => [
+        'locale' => App\Models\Language::class,       // must extend Tipi\Localization\Models\Locale
+        'context' => App\Models\LanguageContext::class, // must extend Tipi\Localization\Models\LocaleContext
+    ],
 ],
 ```
 
-Set `$table` and `$connection` on the model. Migrations, repositories, actions and validation rules all use them. With both database drivers, give both models the same `$connection` (see above). Override `membershipTable()` on the context model to rename the membership table.
+Set `$table` and `$connection` on the model. Schemas, repositories, actions and validation rules all use them. With both database drivers, give both models the same `$connection` (see above). Override `membershipTable()` on the context model to rename the membership table.
 
 ## Authorization
 
@@ -448,13 +514,13 @@ use Illuminate\Support\Facades\Gate;
 Gate::define('manage-localization', fn (User $user) => $user->is_admin);
 ```
 
-`LocalePolicy` abilities are `viewAny`, `view`, `create`, `update`, `activate`, `deactivate`, `makeDefault`, `reorder` and `delete`. `LocaleContextPolicy` abilities are `viewAny`, `view`, `create`, `update` and `delete`. `Gate::before()` callbacks apply as usual. Replace a policy with `config('localization.policies.locale')` or `config('localization.policies.context')`.
+`LocalePolicy` abilities are `viewAny`, `view`, `create`, `update`, `activate`, `deactivate`, `makeDefault`, `reorder` and `delete`. `LocaleContextPolicy` abilities are `viewAny`, `view`, `create`, `update` and `delete`. `Gate::before()` callbacks apply as usual. The policies are registered for the package models, so custom models (subclasses) use them too. Replace one with `Gate::policy(Locale::class, YourPolicy::class)` in a service provider, or let Laravel discover a policy for your own model class.
 
 Policies only answer "may this user do this?". Whether an operation is possible (for example deactivating the default) is decided by the actions. The model helpers `canBeActivated()`, `canBeDeactivated()`, `canBeMadeDefault()` and `canBeDeleted()` check a locale's own state for showing or hiding buttons.
 
 ## Building a management UI (e.g. Filament)
 
-The future `filament-localization` resources should be thin layers over this API:
+`filament-localization` is a thin layer over this API:
 
 - **Authorization:** use the policies (resource visibility through `viewAny`; actions through `activate`, `makeDefault`, …).
 - **Locales table:** `Models\Locale::query()->ordered()`. Reordering calls `ReorderLocales`; don't write `position` directly.
@@ -470,7 +536,7 @@ All of them implement `Tipi\Localization\Exceptions\LocalizationException`.
 
 | Exception | When |
 |---|---|
-| `InvalidLocaleConfigurationException` | Invalid `config/localization.php`, or the switch route is used while disabled |
+| `InvalidLocalizationConfigurationException` | Invalid `tipi.localization` configuration (`$e->getMessage()` names the key), or the switch route is used while disabled |
 | `LocaleNotFoundException` | A code doesn't exist in the registry (`$e->locale`) |
 | `UnsupportedLocaleException` | A locale is inactive, or not supported by a context (`$e->locale`, `$e->context`) |
 | `DefaultLocaleMissingException` | No active default locale (for example an empty `locales` table) |
@@ -490,15 +556,16 @@ composer test
 composer format
 ```
 
-The suite runs on in-memory SQLite by default. To run it against a real server:
+The suite runs on in-memory SQLite by default. To run it against a server:
 
 ```bash
 LOCALIZATION_TEST_DB=mysql LOCALIZATION_TEST_DB_PORT=3306 LOCALIZATION_TEST_DB_PASSWORD=secret vendor/bin/pest
-LOCALIZATION_TEST_DB=mariadb ...
-LOCALIZATION_TEST_DB=pgsql LOCALIZATION_TEST_DB_PORT=5432 ...
+LOCALIZATION_TEST_DB=pgsql LOCALIZATION_TEST_DB_PORT=5432 LOCALIZATION_TEST_DB_PASSWORD=secret vendor/bin/pest
 ```
 
-Other variables: `LOCALIZATION_TEST_DB_HOST`, `LOCALIZATION_TEST_DB_DATABASE` (default `tipi`) and `LOCALIZATION_TEST_DB_USERNAME`. The database is wiped before each test. CI runs the suite on SQLite, MySQL 8.4, MariaDB 11 and PostgreSQL 16.
+Other variables: `LOCALIZATION_TEST_DB_HOST`, `LOCALIZATION_TEST_DB_DATABASE` (default `tipi_localization`) and `LOCALIZATION_TEST_DB_USERNAME`. The tests that use custom connections also need a database named `{database}_secondary`. Both are wiped before each test that uses them; tests of the `config` drivers run without any database connection.
+
+Database tests create the tables like an application: migrations generated by DB Schema, then `migrate`. CI runs the suite on SQLite (PHP's and 3.37), MySQL 8.4, PostgreSQL 15 and PostgreSQL 18.
 
 ## License
 

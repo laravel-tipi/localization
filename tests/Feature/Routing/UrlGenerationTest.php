@@ -8,7 +8,7 @@ use Tipi\Localization\Exceptions\UnsupportedLocaleException;
 use Tipi\Localization\Facades\Localization;
 
 beforeEach(function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka']]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
 
     $this->localizedRoutes(function (Router $router) {
         $router->get('/', fn () => 'home')->name('home');

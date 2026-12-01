@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tipi\Localization\Rules;
 
 use Illuminate\Validation\Rule;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\DatabaseConfig;
 use Tipi\Localization\Support\LocaleCode as LocaleCodeFormat;
 use Tipi\Support\Enums\TextDirection;
 
@@ -26,7 +26,7 @@ final class LocaleRules
                 'string',
                 'max:'.LocaleCodeFormat::MAX_LENGTH,
                 new LocaleCode,
-                Rule::unique(app(LocalizationConfig::class)->localeModel, 'code'),
+                Rule::unique(resolve(DatabaseConfig::class)->localeModel, 'code'),
             ],
             ...self::update(),
         ];

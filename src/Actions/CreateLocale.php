@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tipi\Localization\Actions;
 
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\DatabaseConfig;
 use Tipi\Localization\Data\CreateLocaleData;
 use Tipi\Localization\Database\LocalizationDatabase;
 use Tipi\Localization\Exceptions\InvalidLocaleOperationException;
@@ -21,7 +21,7 @@ final readonly class CreateLocale
 {
     public function __construct(
         private LocalizationDatabase $database,
-        private LocalizationConfig $config,
+        private DatabaseConfig $config,
         private LocalizedRoutes $routes,
     ) {}
 

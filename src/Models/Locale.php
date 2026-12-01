@@ -32,13 +32,6 @@ class Locale extends Model
 
     public $timestamps = false;
 
-    /**
-     * Internal column used by the MySQL/MariaDB "one default" constraint.
-     *
-     * @var list<string>
-     */
-    protected $hidden = ['default_guard'];
-
     protected function casts(): array
     {
         return [

@@ -9,7 +9,7 @@ use Tipi\Localization\Exceptions\UnsupportedLocaleException;
 use Tipi\Localization\Facades\Localization;
 
 it('provides a "web" context with every active locale when none is configured', function () {
-    $this->configureLocalization(['contexts' => []]);
+    $this->configureLocalization(['contexts.definitions' => []]);
 
     $context = Localization::context();
 
@@ -21,7 +21,7 @@ it('provides a "web" context with every active locale when none is configured', 
 });
 
 it('limits a context to its locales, in global order, with its own default', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['ka', 'en'], 'default' => 'ka']]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['ka', 'en'], 'default' => 'ka']]]);
 
     $admin = Localization::context('admin');
 
@@ -34,7 +34,7 @@ it('limits a context to its locales, in global order, with its own default', fun
 });
 
 it('keeps the context default separate from the global default', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['ka', 'en'], 'default' => 'ka']]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['ka', 'en'], 'default' => 'ka']]]);
 
     $admin = Localization::context('admin');
     $en = $admin->get('en');
@@ -47,21 +47,21 @@ it('keeps the context default separate from the global default', function () {
 });
 
 it('follows the global default when a context has no default', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka']]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
 
     expect(Localization::context('admin')->defaultCode())->toBe('en');
 });
 
 it('never offers inactive locales, even when a context lists them', function () {
     $this->useDatabaseLocales(['en', 'ka', 'ru'], inactive: ['ru']);
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ru']]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ru']]]]);
 
     expect(Localization::context('admin')->codes())->toBe(['en'])
         ->and(Localization::context()->codes())->toBe(['en', 'ka']);
 });
 
 it('rejects context definitions that break an invariant', function (array $context, string $message) {
-    $this->configureLocalization(['contexts' => ['admin' => $context]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => $context]]);
 
     expect(fn () => Localization::context('admin'))->toThrow(InvalidLocaleContextException::class, $message);
 })->with([
@@ -76,7 +76,7 @@ it('throws for unknown contexts', function () {
 })->throws(LocaleContextNotFoundException::class, 'Locale context [missing] does not exist.');
 
 it('switches the current context and resets it for every request', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka']]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
 
     Localization::contexts()->setCurrent('admin');
     expect(Localization::context()->name)->toBe('admin');
@@ -89,7 +89,7 @@ it('switches the current context and resets it for every request', function () {
 
 it('falls back to the global default when a stored context default became inactive', function () {
     $this->useDatabaseLocales(['en', 'ka'], inactive: ['ka']);
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
 
     expect(Localization::context('admin')->defaultCode())->toBe('en');
 });

@@ -19,7 +19,7 @@ function negotiateFor(?string $acceptLanguage, ?string $context = null): string
 
 beforeEach(function () {
     // The default is deliberately not the first locale.
-    $this->configureLocalization(['default_locale' => 'ka']);
+    $this->configureLocalization(['locales.default' => 'ka']);
 });
 
 it('B1: falls back to the default locale when there is no Accept-Language header', function () {
@@ -42,12 +42,12 @@ it('ignores languages with quality zero', function () {
 
 it('B2: matches regional and script codes without crashing', function () {
     $this->configureLocalization([
-        'locales' => [
+        'locales.definitions' => [
             ['code' => 'en-US', 'name' => 'English', 'native_name' => 'English'],
             ['code' => 'zh-Hans', 'name' => 'Chinese', 'native_name' => '中文'],
             ['code' => 'ka', 'name' => 'Georgian', 'native_name' => 'ქართული'],
         ],
-        'default_locale' => 'ka',
+        'locales.default' => 'ka',
     ]);
 
     expect(negotiateFor('en-US'))->toBe('en-US')
@@ -68,7 +68,7 @@ it('prefers the remembered preference over the browser language', function () {
 });
 
 it('ignores a remembered preference the context no longer supports', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'en']]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'en']]]);
 
     $request = Request::create('/', server: ['HTTP_ACCEPT_LANGUAGE' => 'ka'], cookies: ['locale_admin' => 'ru']);
 
@@ -76,7 +76,7 @@ it('ignores a remembered preference the context no longer supports', function ()
 });
 
 it('only negotiates locales the context supports and falls back to the context default', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'en']]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'en']]]);
 
     expect(negotiateFor('ru, ka;q=0.5', 'admin'))->toBe('ka')
         ->and(negotiateFor('ru', 'admin'))->toBe('en');

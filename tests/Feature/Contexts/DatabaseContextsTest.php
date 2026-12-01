@@ -17,8 +17,8 @@ use Tipi\Localization\Models\LocaleContext;
 beforeEach(function () {
     $this->useDatabaseLocales(['en', 'ka', 'ru', 'de'], inactive: ['de']);
     $this->configureLocalization([
-        'contexts_driver' => 'database',
-        'contexts' => [
+        'contexts.driver' => 'database',
+        'contexts.definitions' => [
             'web' => ['locales' => '*'],
             'admin' => ['locales' => ['en', 'ka'], 'default' => 'en'],
         ],
@@ -110,7 +110,7 @@ it('cannot delete required contexts, even after they were stored', function (str
 
 it('supports config-defined locales with database-managed contexts', function () {
     DB::table('locales')->delete();
-    $this->configureLocalization(['locales_driver' => 'config']);
+    $this->configureLocalization(['locales.driver' => 'config']);
 
     resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('shop', ['en', 'de'], 'de'));
 
@@ -119,7 +119,7 @@ it('supports config-defined locales with database-managed contexts', function ()
 });
 
 it('refuses to manage contexts with the config contexts driver', function () {
-    $this->configureLocalization(['contexts_driver' => 'config']);
+    $this->configureLocalization(['contexts.driver' => 'config']);
 
     resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('shop'));
 })->throws(InvalidLocaleOperationException::class, '"database" contexts driver');

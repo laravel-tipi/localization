@@ -21,7 +21,7 @@ it('exposes the same registry through both locale drivers', function (string $dr
 })->with(['config', 'database']);
 
 it('B17: explains how to fix an empty database registry', function () {
-    $this->configureLocalization(['locales_driver' => 'database']);
+    $this->configureLocalization(['locales.driver' => 'database']);
 
     Localization::locales()->default();
 })->throws(DefaultLocaleMissingException::class, 'create the first locale with the CreateLocale action');

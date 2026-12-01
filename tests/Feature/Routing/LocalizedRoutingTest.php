@@ -100,7 +100,7 @@ it('B5: requires every localized route to be named', function () {
 })->throws(InvalidLocalizedRouteException::class, 'Localized route [second] must be named');
 
 it('only registers prefixed routes when the default locale is visible', function () {
-    $this->configureLocalization(['hide_default_locale' => false]);
+    $this->configureLocalization(['routing.hide_default_locale' => false]);
     $this->localizedRoutes(function (Router $router) {
         $router->get('/', fn () => 'home:'.app()->getLocale())->name('home');
         $router->get('/wines', fn () => 'wines:'.app()->getLocale())->name('wines');
@@ -113,14 +113,14 @@ it('only registers prefixed routes when the default locale is visible', function
 });
 
 it('B18: redirects "/" to the default locale root when every locale is prefixed', function () {
-    $this->configureLocalization(['hide_default_locale' => false]);
+    $this->configureLocalization(['routing.hide_default_locale' => false]);
     $this->localizedRoutes(fn (Router $router) => $router->get('/', fn () => 'home')->name('home'));
 
     $this->withHeader('Accept-Language', 'ka')->get('/')->assertRedirect('/en');
 });
 
 it('B18: negotiates "/" when every locale is prefixed and negotiation is enabled', function () {
-    $this->configureLocalization(['hide_default_locale' => false, 'negotiate_root_locale' => true]);
+    $this->configureLocalization(['routing.hide_default_locale' => false, 'routing.negotiate_root_locale' => true]);
     $this->localizedRoutes(fn (Router $router) => $router->get('/', fn () => 'home')->name('home'));
 
     $response = $this->withHeader('Accept-Language', 'ka')->get('/')->assertRedirect('/ka');

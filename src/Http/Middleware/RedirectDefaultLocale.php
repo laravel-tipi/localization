@@ -7,7 +7,7 @@ namespace Tipi\Localization\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\RoutingConfig;
 use Tipi\Localization\LocaleContexts;
 use Tipi\Localization\Routing\LocalizedRouteName;
 use Tipi\Localization\Routing\LocalizedUrlGenerator;
@@ -23,14 +23,14 @@ final readonly class RedirectDefaultLocale
 {
     public function __construct(
         private LocaleContexts $contexts,
-        private LocalizationConfig $config,
+        private RoutingConfig $routing,
         private LocalizedUrlGenerator $urls,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         if (
-            ! $this->config->hideDefaultLocale
+            ! $this->routing->hideDefaultLocale
             || ! $request->isMethodSafe()
             || $request->route('locale') !== $this->contexts->default()->defaultCode()
         ) {

@@ -7,7 +7,8 @@ namespace Tipi\Localization\Routing;
 use Closure;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\LocalesConfig;
+use Tipi\Localization\Config\RoutingConfig;
 use Tipi\Localization\Enums\StorageDriver;
 use Tipi\Localization\Exceptions\InvalidLocalizedRouteException;
 use Tipi\Localization\Http\Controllers\RootLocaleRedirectController;
@@ -38,7 +39,8 @@ final readonly class LocalizedRouteRegistrar
 {
     public function __construct(
         private Router $router,
-        private LocalizationConfig $config,
+        private RoutingConfig $routing,
+        private LocalesConfig $locales,
     ) {}
 
     public function register(Closure $routes): void
@@ -57,7 +59,7 @@ final readonly class LocalizedRouteRegistrar
         $this->ensureNamed($prefixed);
         LocalizedRoutes::ensureUniqueNames($this->router->getRoutes());
 
-        if (! $this->config->hideDefaultLocale) {
+        if (! $this->routing->hideDefaultLocale) {
             $this->registerRootRedirect($prefixed);
 
             return;
@@ -129,13 +131,13 @@ final readonly class LocalizedRouteRegistrar
      */
     private function ensureNoReservedLocale(array $reserved): void
     {
-        if ($this->config->localesDriver !== StorageDriver::Config) {
+        if ($this->locales->driver !== StorageDriver::Config) {
             return;
         }
 
-        foreach ($this->config->locales as $locale) {
-            if (in_array($locale['code'], $reserved, true)) {
-                throw InvalidLocalizedRouteException::reservedLocale($locale['code']);
+        foreach ($this->locales->codes() as $code) {
+            if (in_array($code, $reserved, true)) {
+                throw InvalidLocalizedRouteException::reservedLocale($code);
             }
         }
     }
@@ -145,7 +147,7 @@ final readonly class LocalizedRouteRegistrar
      */
     private function registerRootRedirect(array $prefixed): void
     {
-        $root = LocalizedRouteName::prefixed($this->config->rootRoute);
+        $root = LocalizedRouteName::prefixed($this->routing->rootRoute);
 
         foreach ($prefixed as $route) {
             if ($route->getName() === $root) {

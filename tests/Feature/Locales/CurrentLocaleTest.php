@@ -48,7 +48,7 @@ it('B9: falls back to the context default when the application locale is not an 
 });
 
 it('falls back to the current context default rather than the global default', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
     Localization::contexts()->setCurrent('admin');
 
     App::setLocale('fr');
@@ -57,7 +57,7 @@ it('falls back to the current context default rather than the global default', f
 });
 
 it('reports any active application locale, even outside the current context', function () {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en']]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en']]]]);
     Localization::contexts()->setCurrent('admin');
 
     App::setLocale('de');

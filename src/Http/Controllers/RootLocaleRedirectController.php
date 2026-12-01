@@ -6,7 +6,7 @@ namespace Tipi\Localization\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\RoutingConfig;
 use Tipi\Localization\LocaleContexts;
 use Tipi\Localization\LocaleNegotiator;
 use Tipi\Localization\Routing\LocalizedUrlGenerator;
@@ -24,19 +24,19 @@ final readonly class RootLocaleRedirectController
         private LocaleContexts $contexts,
         private LocaleNegotiator $negotiator,
         private LocalizedUrlGenerator $urls,
-        private LocalizationConfig $config,
+        private RoutingConfig $routing,
     ) {}
 
     public function __invoke(Request $request): RedirectResponse
     {
         $context = $this->contexts->setCurrent($this->contexts->default()->name);
 
-        $locale = $this->config->negotiateRootLocale
+        $locale = $this->routing->negotiateRootLocale
             ? $this->negotiator->negotiate($request, $context)
             : $context->default();
 
         return redirect()
-            ->to($this->urls->route($this->config->rootRoute, locale: $locale))
+            ->to($this->urls->route($this->routing->rootRoute, locale: $locale))
             ->setVary(['Accept-Language', 'Cookie'], false);
     }
 }

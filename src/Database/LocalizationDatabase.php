@@ -7,7 +7,9 @@ namespace Tipi\Localization\Database;
 use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\ContextsConfig;
+use Tipi\Localization\Config\DatabaseConfig;
+use Tipi\Localization\Config\LocalesConfig;
 use Tipi\Localization\Contexts\LocaleContextDefinition;
 use Tipi\Localization\Contexts\LocaleContextValidator;
 use Tipi\Localization\Enums\StorageDriver;
@@ -28,7 +30,9 @@ use Tipi\Localization\Models\LocaleContext;
 final readonly class LocalizationDatabase
 {
     public function __construct(
-        private LocalizationConfig $config,
+        private LocalesConfig $localesConfig,
+        private ContextsConfig $contextsConfig,
+        private DatabaseConfig $databaseConfig,
         private LocaleRegistry $locales,
         private LocaleContexts $contexts,
         private LocaleContextValidator $validator,
@@ -36,7 +40,7 @@ final readonly class LocalizationDatabase
 
     public function ensureLocalesDriver(): void
     {
-        if ($this->config->localesDriver !== StorageDriver::Database) {
+        if ($this->localesConfig->driver !== StorageDriver::Database) {
             throw new InvalidLocaleOperationException(
                 'Locales can only be managed with the "database" locales driver; the current driver is "config".',
             );
@@ -45,7 +49,7 @@ final readonly class LocalizationDatabase
 
     public function ensureContextsDriver(): void
     {
-        if ($this->config->contextsDriver !== StorageDriver::Database) {
+        if ($this->contextsConfig->driver !== StorageDriver::Database) {
             throw new InvalidLocaleOperationException(
                 'Locale contexts can only be managed with the "database" contexts driver; the current driver is "config".',
             );
@@ -54,7 +58,7 @@ final readonly class LocalizationDatabase
 
     public function contextsAreStored(): bool
     {
-        return $this->config->contextsDriver === StorageDriver::Database;
+        return $this->contextsConfig->driver === StorageDriver::Database;
     }
 
     /**
@@ -96,7 +100,7 @@ final readonly class LocalizationDatabase
      */
     public function lockLocale(string $code): Locale
     {
-        $model = $this->config->localeModel;
+        $model = $this->databaseConfig->localeModel;
 
         return $model::query()->lockForUpdate()->find($code) ?? throw new LocaleNotFoundException($code);
     }
@@ -107,11 +111,11 @@ final readonly class LocalizationDatabase
      */
     public function lockDefaultLocale(): void
     {
-        if ($this->config->localesDriver !== StorageDriver::Database) {
+        if ($this->localesConfig->driver !== StorageDriver::Database) {
             return;
         }
 
-        $model = $this->config->localeModel;
+        $model = $this->databaseConfig->localeModel;
 
         $model::query()->where('is_default', true)->lockForUpdate()->first();
     }
@@ -123,7 +127,7 @@ final readonly class LocalizationDatabase
     {
         $this->validator->validate($definition, forStorage: true);
 
-        $model = $this->config->contextModel;
+        $model = $this->databaseConfig->contextModel;
 
         /** @var LocaleContext $row */
         $row = $model::query()->lockForUpdate()->find($definition->name) ?? new $model;
@@ -147,9 +151,13 @@ final readonly class LocalizationDatabase
         return $row;
     }
 
+    /**
+     * Deletes the memberships explicitly: the foreign key's cascade is not
+     * enforced on SQLite connections without foreign_key_constraints.
+     */
     public function deleteContext(string $name): void
     {
-        $model = $this->config->contextModel;
+        $model = $this->databaseConfig->contextModel;
         $instance = new $model;
 
         $instance->getConnection()->table($instance->membershipTable())->where('context', $name)->delete();
@@ -159,7 +167,7 @@ final readonly class LocalizationDatabase
 
     public function removeLocaleFromStoredContexts(string $code): void
     {
-        $model = $this->config->contextModel;
+        $model = $this->databaseConfig->contextModel;
         $instance = new $model;
 
         $instance->getConnection()->table($instance->membershipTable())->where('locale', $code)->delete();
@@ -179,12 +187,12 @@ final readonly class LocalizationDatabase
      */
     private function connection(): Connection
     {
-        $locales = $this->config->localesDriver === StorageDriver::Database
-            ? (new $this->config->localeModel)->getConnection()
+        $locales = $this->localesConfig->driver === StorageDriver::Database
+            ? (new $this->databaseConfig->localeModel)->getConnection()
             : null;
 
         $contexts = $this->contextsAreStored()
-            ? (new $this->config->contextModel)->getConnection()
+            ? (new $this->databaseConfig->contextModel)->getConnection()
             : null;
 
         if ($locales !== null && $contexts !== null && $locales->getName() !== $contexts->getName()) {

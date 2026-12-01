@@ -27,11 +27,11 @@ function assertContextInvariants(): void
 
 it('resolves the same definition identically from config and from the database', function (string|array $locales, ?string $default) {
     $this->useDatabaseLocales(['en', 'ka', 'ru', 'de'], inactive: ['de']);
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => $locales, 'default' => $default]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => $locales, 'default' => $default]]]);
 
     $fromConfig = Localization::context('admin');
 
-    $this->configureLocalization(['contexts_driver' => 'database', 'contexts' => []]);
+    $this->configureLocalization(['contexts.driver' => 'database', 'contexts.definitions' => []]);
     resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('admin', $locales === '*' ? null : $locales, $default));
 
     $fromDatabase = Localization::context('admin');
@@ -48,11 +48,11 @@ it('resolves the same definition identically from config and from the database',
 
 it('rejects the same invalid definition from config and from the database', function () {
     $this->useDatabaseLocales(['en', 'ka']);
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['ka']]]]);
+    $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['ka']]]]);
 
     expect(fn () => Localization::context('admin'))->toThrow(InvalidLocaleContextException::class, 'global default');
 
-    $this->configureLocalization(['contexts_driver' => 'database', 'contexts' => []]);
+    $this->configureLocalization(['contexts.driver' => 'database', 'contexts.definitions' => []]);
 
     expect(fn () => resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('admin', ['ka'])))
         ->toThrow(InvalidLocaleContextException::class, 'global default');
@@ -61,8 +61,8 @@ it('rejects the same invalid definition from config and from the database', func
 it('keeps every invariant through a sequence of global default changes', function () {
     $this->useDatabaseLocales(['en', 'ka', 'ru', 'de']);
     $this->configureLocalization([
-        'contexts_driver' => 'database',
-        'contexts' => [
+        'contexts.driver' => 'database',
+        'contexts.definitions' => [
             'web' => ['locales' => '*'],
             'admin' => ['locales' => ['en', 'ka'], 'default' => 'ka'],
         ],
@@ -87,7 +87,7 @@ it('keeps every invariant through a sequence of global default changes', functio
 
 it('protects a context default from deactivation until the context changes it', function () {
     $this->useDatabaseLocales(['en', 'ka']);
-    $this->configureLocalization(['contexts_driver' => 'database', 'contexts' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
+    $this->configureLocalization(['contexts.driver' => 'database', 'contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'ka']]]);
 
     expect(fn () => resolve(DeactivateLocale::class)->execute('ka'))->toThrow(InvalidLocaleOperationException::class);
 
@@ -100,7 +100,7 @@ it('protects a context default from deactivation until the context changes it', 
 
 it('stores nothing when a context update is rejected', function () {
     $this->useDatabaseLocales(['en', 'ka']);
-    $this->configureLocalization(['contexts_driver' => 'database', 'contexts' => ['admin' => ['locales' => ['en', 'ka']]]]);
+    $this->configureLocalization(['contexts.driver' => 'database', 'contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
     resolve(UpdateLocaleContext::class)->execute('admin', new UpdateLocaleContextData(['en', 'ka'], 'ka'));
 
     expect(fn () => resolve(UpdateLocaleContext::class)->execute('admin', new UpdateLocaleContextData(['ka'])))

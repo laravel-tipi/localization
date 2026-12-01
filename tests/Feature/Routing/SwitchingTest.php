@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
-use Tipi\Localization\Exceptions\InvalidLocaleConfigurationException;
+use Tipi\Localization\Exceptions\InvalidLocalizationConfigurationException;
 use Tipi\Localization\Exceptions\UnsupportedLocaleException;
 use Tipi\Localization\Facades\Localization;
 use Tipi\Localization\Http\Middleware\UseLocaleContext;
 
 beforeEach(function () {
     $this->configureLocalization([
-        'negotiate_root_locale' => true,
-        'contexts' => [
+        'routing.negotiate_root_locale' => true,
+        'contexts.definitions' => [
             'web' => ['locales' => '*'],
             'admin' => ['locales' => ['en', 'ka'], 'default' => 'en'],
         ],
@@ -157,7 +157,7 @@ it('forgets a preference', function () {
 });
 
 it('explains that switch URLs need the switch route', function () {
-    $this->configureLocalization(['switch_route' => ['enabled' => false]]);
+    $this->configureLocalization(['routing.switch.enabled' => false]);
 
     Localization::switchUrl('ka');
-})->throws(InvalidLocaleConfigurationException::class, 'switch route is disabled');
+})->throws(InvalidLocalizationConfigurationException::class, 'switch route is disabled');

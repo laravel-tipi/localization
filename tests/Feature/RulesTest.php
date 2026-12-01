@@ -19,7 +19,7 @@ it('validates locale forms', function (array $data, array $errors) {
 ]);
 
 it('validates context forms', function (array $data, array $errors) {
-    $this->configureLocalization(['contexts' => ['admin' => ['locales' => ['en']]]]);
+    $this->configureLocalization(['contexts.driver' => 'database', 'contexts.definitions' => ['admin' => ['locales' => ['en']]]]);
 
     $validator = Validator::make($data, LocaleContextRules::create());
 

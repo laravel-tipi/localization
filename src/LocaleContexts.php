@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tipi\Localization;
 
 use Illuminate\Support\Collection;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\ContextsConfig;
 use Tipi\Localization\Contexts\LocaleContextDefinition;
 use Tipi\Localization\Contexts\LocaleContextValidator;
 use Tipi\Localization\Contracts\LocaleContextRepository;
@@ -38,7 +38,7 @@ final class LocaleContexts
         private readonly LocaleContextRepository $repository,
         private readonly LocaleRegistry $locales,
         private readonly LocaleContextValidator $validator,
-        private readonly LocalizationConfig $config,
+        private readonly ContextsConfig $config,
     ) {}
 
     /**
@@ -96,12 +96,12 @@ final class LocaleContexts
      */
     public function default(): LocaleContext
     {
-        return $this->get($this->config->defaultContext);
+        return $this->get($this->config->default);
     }
 
     public function current(): LocaleContext
     {
-        return $this->get($this->current ?? $this->config->defaultContext);
+        return $this->get($this->current ?? $this->config->default);
     }
 
     /**

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tipi\Localization\Repositories;
 
 use Illuminate\Support\Collection;
-use Tipi\Localization\Config\LocalizationConfig;
+use Tipi\Localization\Config\DatabaseConfig;
 use Tipi\Localization\Contexts\LocaleContextDefinition;
 use Tipi\Localization\Contracts\LocaleContextRepository;
 use Tipi\Localization\Models\LocaleContext;
@@ -14,11 +14,13 @@ use Tipi\Localization\Models\LocaleContext;
  * Source of truth: the database. Contexts declared in config are
  * "required": they always exist (using their config definition until a
  * row is stored) and cannot be deleted. Reading never writes.
+ *
+ * @internal
  */
 final readonly class DatabaseLocaleContextRepository implements LocaleContextRepository
 {
     public function __construct(
-        private LocalizationConfig $config,
+        private DatabaseConfig $config,
         private ConfigLocaleContextRepository $declared,
     ) {}
 

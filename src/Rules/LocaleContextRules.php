@@ -11,7 +11,7 @@ use Tipi\Localization\Support\ContextName;
 
 /**
  * Form validation rules matching the context DTOs. Context invariants
- * (global default included, default is a member, ...) depend on the
+ * (a default when the global default is left out, default is a member, ...) depend on the
  * registry and are enforced by the actions, which throw
  * InvalidLocaleContextException with an explanation.
  */

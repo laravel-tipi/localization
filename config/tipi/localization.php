@@ -71,13 +71,15 @@ return [
     | they always exist and cannot be deleted, and use the definition below
     | until they are edited. Other contexts live in the database only.
     |
-    | "locales" is "*" (every active locale) or a list of codes, which must
-    | contain the global default locale. "default" is optional; without it
-    | the context follows the global default locale.
+    | "locales" is "*" (every active locale) or a list of codes. "default"
+    | is optional; without it the context follows the global default
+    | locale, which must then be one of its locales.
     |
-    | "default" (of this group) names the context used by localized routes,
-    | console commands and queued jobs. It always exists (with every active
-    | locale unless it is defined below).
+    | "default" (of this group) names the context used by console commands,
+    | queued jobs and localized routes (unless a routing context resolver
+    | chooses another per request: Localization::resolveRoutingContextUsing()).
+    | It always exists (with every active locale unless it is defined
+    | below).
     |
     */
 

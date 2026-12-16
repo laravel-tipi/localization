@@ -17,8 +17,9 @@ use Tipi\Localization\LocaleContexts;
 use Tipi\Support\Locale;
 
 /**
- * URLs for localized routes. Localized routes belong to the default
- * context; its default locale is the one hidden from URLs.
+ * URLs for localized routes. Localized routes belong to the routing
+ * context (the default context unless a resolver chooses another); its
+ * default locale is the one hidden from URLs.
  *
  * @internal Use the Localization facade.
  */
@@ -72,7 +73,7 @@ final readonly class LocalizedUrlGenerator
         string|Locale|null $locale = null,
         bool $absolute = true,
     ): string {
-        $context = $this->contexts->default();
+        $context = $this->contexts->routing();
         $locale = $this->localeFor($context, $locale);
 
         if ($this->routing->hideDefaultLocale && $context->isDefault($locale)) {

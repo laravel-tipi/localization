@@ -35,7 +35,7 @@ final readonly class SwitchLocaleController
             abort(404);
         }
 
-        $context = $this->contexts->get($name ?? $this->contexts->default()->name);
+        $context = $this->contexts->get($name ?? $this->contexts->routing()->name);
 
         if (! $context->supports($locale)) {
             abort(404);

@@ -202,13 +202,17 @@ With no context definitions at all, the package provides a single `web` context 
 
 **Invariants**, enforced when a context is resolved and before one is stored:
 
-1. A locale list must contain the **global default** locale.
+1. A locale list that leaves out the **global default** locale must name the context's own default. Without one, the context follows the global default, which must then be one of its locales.
 2. A context's own default must belong to the context.
 3. Listed locales must exist in the global registry (a context cannot introduce locales).
 4. Inactive locales are never offered, even when a context lists them.
 5. A stored context default must be active.
 
-A violation throws `InvalidLocaleContextException`, naming the context and the rule. The default context (`contexts.default`) always exists. It is used by localized routes, console commands and queued jobs.
+A violation throws `InvalidLocaleContextException`, naming the context and the rule. A context none of whose locales is active throws it too when resolved.
+
+A context's default is its own default; otherwise the global default; and, when a context lost its own default (it became inactive) and does not offer the global default, its first active locale.
+
+The default context (`contexts.default`) always exists. It is used by console commands and queued jobs, and by localized routes unless a [routing context](#routing-context-per-request) is chosen per request.
 
 ```php
 $admin = Localization::context('admin');
@@ -287,14 +291,15 @@ All context actions validate the invariants, run in a transaction, lock the glob
 
 ## Global default vs context defaults
 
-- The **global default** (`locales.default`, or the `is_default` row) must be in every context.
+- The **global default** (`locales.default`, or the `is_default` row) is the default of every context without a default of its own. Contexts with their own default may leave it out (a market that offers only Russian and Georgian, say).
 - A **context default** is the language an interface falls back to. For example, the site may default to `ka` while the admin defaults to `en`.
-- Localized URLs hide the **default context's default** (see below).
+- Localized URLs hide the **routing context's default** (see below).
 
-Changing the global default (`MakeLocaleDefault`) keeps the invariants intact:
+Changing the global default (`MakeLocaleDefault`) never changes a context's locales, and keeps every context's default:
 
-- **Database contexts:** the new default is added to every context that lists locales, in the same transaction.
-- **Config contexts:** the change is rejected when a context doesn't list the new default (add it to the config first).
+- Contexts with their own default, and contexts that list the new default (or `*`), are unchanged.
+- **Database contexts** that follow the global default but don't list the new one get the previous default stored as their own, in the same transaction.
+- **Config contexts** in that situation reject the change (give them a `default` in the config first).
 
 A locale that is a context default cannot be deactivated or deleted until the context chooses another default.
 
@@ -334,6 +339,25 @@ Rules and caveats:
   - with the config driver, `Localization::routes()` throws `InvalidLocalizedRouteException` at registration;
   - `CreateLocale` and `ActivateLocale` reject the code;
   - if the database is changed directly, localized requests throw the same exception until the route or the locale is renamed.
+
+### Routing context per request
+
+Localized routes use the default context unless the application chooses another one for the request, for example a market's context that offers its own languages:
+
+```php
+// A service provider's boot()
+Localization::resolveRoutingContextUsing(
+    fn (Request $request): ?string => app(CurrentMarket::class)->localeContext(), // null: the default context
+);
+```
+
+The resolver runs at most once per request or job, the first time the routing context is needed, so it may rely on its own lookups rather than on middleware order. Everything localized routing does then uses that context:
+
+- the route's `{locale}` must be one of its locales (others return 404), and its default is served unprefixed;
+- `/{its default}/...` redirects to the unprefixed URL, and root negotiation offers only its locales;
+- `route()`, `Localization::currentUrl()`, `alternates()`, `switchUrl()` and the switch endpoint (without `?context=`) use it.
+
+`Localization::routingContext()` returns it. The same URL can therefore be served in different languages to different visitors (Russian at `/` for one market, English for another), so responses that depend on it must not be shared between them by a cache.
 
 ### URLs with Laravel's own helpers
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tipi\Localization;
 
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Tipi\Localization\Config\ContextsConfig;
 use Tipi\Localization\Contexts\LocaleContextDefinition;
@@ -11,14 +13,15 @@ use Tipi\Localization\Contexts\LocaleContextValidator;
 use Tipi\Localization\Contracts\LocaleContextRepository;
 use Tipi\Localization\Exceptions\InvalidLocaleContextException;
 use Tipi\Localization\Exceptions\LocaleContextNotFoundException;
+use Tipi\Localization\Routing\RoutingContextResolver;
 use Tipi\Support\Locale;
 
 /**
  * Resolves context definitions against the global registry and tracks
  * which context the current request or job runs in.
  *
- * Scoped: the current context resets to the default context for every
- * request and queued job.
+ * Scoped: the current and the routing context reset to the default context
+ * for every request and queued job.
  */
 final class LocaleContexts
 {
@@ -34,11 +37,18 @@ final class LocaleContexts
 
     private ?string $current = null;
 
+    private ?string $routing = null;
+
+    /** The request the routing context was resolved for. */
+    private ?Request $routingRequest = null;
+
     public function __construct(
         private readonly LocaleContextRepository $repository,
         private readonly LocaleRegistry $locales,
         private readonly LocaleContextValidator $validator,
         private readonly ContextsConfig $config,
+        private readonly RoutingContextResolver $routingResolver,
+        private readonly Application $app,
     ) {}
 
     /**
@@ -92,11 +102,32 @@ final class LocaleContexts
     }
 
     /**
-     * The context used by localized routes, console commands and jobs.
+     * The configured default context: console commands, queued jobs and
+     * localized routes use it unless a routing context resolver chooses
+     * another for localized routes.
      */
     public function default(): LocaleContext
     {
         return $this->get($this->config->default);
+    }
+
+    /**
+     * The context localized routes use for this request: the one the
+     * routing context resolver names (Localization::resolveRoutingContextUsing()),
+     * or the default context. Resolved once per request or job.
+     *
+     * @throws LocaleContextNotFoundException when the resolver names an unknown context
+     */
+    public function routing(): LocaleContext
+    {
+        $request = $this->app->make('request');
+
+        if ($this->routing === null || $this->routingRequest !== $request) {
+            $this->routing = $this->routingResolver->resolve($request) ?? $this->config->default;
+            $this->routingRequest = $request;
+        }
+
+        return $this->get($this->routing);
     }
 
     public function current(): LocaleContext
@@ -121,6 +152,8 @@ final class LocaleContexts
     {
         $this->definitions = null;
         $this->resolved = [];
+        $this->routing = null;
+        $this->routingRequest = null;
     }
 
     private function resolve(LocaleContextDefinition $definition): LocaleContext
@@ -131,12 +164,20 @@ final class LocaleContexts
             fn (Locale $locale): bool => $definition->includes($locale->code),
         );
 
-        $default = $definition->default === null ? null : $supported->get($definition->default);
+        if ($supported->isEmpty()) {
+            throw new InvalidLocaleContextException($definition->name, 'none of its locales is active.');
+        }
+
+        // Its own default; the global default when it has none (or its own
+        // became inactive) and supports it; otherwise its first locale.
+        $default = ($definition->default === null ? null : $supported->get($definition->default))
+            ?? $supported->get($this->locales->defaultCode())
+            ?? $supported->first();
 
         return new LocaleContext(
             name: $definition->name,
             locales: $supported,
-            default: $default ?? $this->locales->default(),
+            default: $default,
             includesAllLocales: $definition->includesAllLocales(),
         );
     }

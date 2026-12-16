@@ -19,7 +19,9 @@ function assertContextInvariants(): void
     $global = Localization::locales()->defaultCode();
 
     Localization::contexts()->all()->each(function (LocaleContext $context) use ($global) {
-        expect($context->codes())->toContain($global)
+        $definition = Localization::contexts()->definition($context->name);
+
+        expect($definition->default !== null || in_array($global, $context->codes(), true))->toBeTrue("[{$context->name}] neither has its own default nor offers the global default.")
             ->and($context->codes())->toContain($context->defaultCode())
             ->and(array_diff($context->codes(), Localization::locales()->activeCodes()))->toBe([]);
     });
@@ -78,9 +80,9 @@ it('keeps every invariant through a sequence of global default changes', functio
         assertContextInvariants();
     }
 
-    // Context defaults are preserved; global defaults were added, never removed.
+    // Contexts keep their own locales and defaults through every change.
     expect(Localization::context('admin')->defaultCode())->toBe('ka')
-        ->and(Localization::context('admin')->codes())->toBe(['en', 'ka', 'ru', 'de'])
+        ->and(Localization::context('admin')->codes())->toBe(['en', 'ka'])
         ->and(Localization::context('shop')->defaultCode())->toBe('de')
         ->and(DB::table('locales')->where('is_default', true)->count())->toBe(1);
 });

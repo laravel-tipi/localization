@@ -43,6 +43,13 @@ it('creates contexts that are immediately usable', function () {
         ->and(Localization::contexts()->definition('shop')->required)->toBeFalse();
 });
 
+it('creates contexts without the global default when they name their own default', function () {
+    resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('russia', ['ru', 'ka'], 'ru'));
+
+    expect(Localization::context('russia')->codes())->toBe(['ka', 'ru'])
+        ->and(Localization::context('russia')->defaultCode())->toBe('ru');
+});
+
 it('creates "*" contexts', function () {
     resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('kiosk'));
 
@@ -65,7 +72,7 @@ it('validates every invariant before storing anything', function (UpdateLocaleCo
     expect(LocaleContext::query()->count())->toBe(0)
         ->and(DB::table('locale_context_locales')->count())->toBe(0);
 })->with([
-    'missing global default' => [new CreateLocaleContextData('shop', ['ka']), 'must contain the global default locale [en]'],
+    'neither the global default nor its own default' => [new CreateLocaleContextData('shop', ['ka']), 'so it must name its own default'],
     'default outside' => [new UpdateLocaleContextData(['en', 'ka'], 'ru'), 'is not one of its locales'],
     'unknown locale' => [new UpdateLocaleContextData(['en', 'fr']), 'does not exist in the locale registry'],
     'inactive default' => [new UpdateLocaleContextData(['en', 'de'], 'de'), 'is not active'],

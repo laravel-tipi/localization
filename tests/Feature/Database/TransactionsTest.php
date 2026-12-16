@@ -67,19 +67,20 @@ describe('locales and contexts on one shared connection', function () {
         resolve(MakeLocaleDefault::class)->execute('ru');
 
         expect(DB::connection('secondary')->table('languages')->where('is_default', true)->value('code'))->toBe('ru')
-            ->and(DB::connection('secondary')->table('locale_context_locales')->where('context', 'admin')->orderBy('locale')->pluck('locale')->all())->toBe(['en', 'ka', 'ru'])
+            ->and(DB::connection('secondary')->table('locale_context_locales')->where('context', 'admin')->orderBy('locale')->pluck('locale')->all())->toBe(['en', 'ka'])
+            ->and(DB::connection('secondary')->table('locale_contexts')->where('name', 'admin')->value('default_locale'))->toBe('en')
             ->and(DB::getSchemaBuilder()->hasTable('locale_contexts'))->toBeFalse();
     });
 
     it('rolls back every context already updated when a later one fails', function () {
         resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData('admin', ['en', 'ka']));
-        // Edited outside the actions: its default is not one of its locales.
-        DB::connection('secondary')->table('locale_contexts')->insert(['name' => 'shop', 'all_locales' => false, 'default_locale' => 'ka']);
-        DB::connection('secondary')->table('locale_context_locales')->insert(['context' => 'shop', 'locale' => 'en']);
+        // Edited outside the actions: it follows the global default, but its name is invalid.
+        DB::connection('secondary')->table('locale_contexts')->insert(['name' => 'zz_Shop', 'all_locales' => false, 'default_locale' => null]);
+        DB::connection('secondary')->table('locale_context_locales')->insert(['context' => 'zz_Shop', 'locale' => 'en']);
         $before = storedState();
 
         expect(fn () => resolve(MakeLocaleDefault::class)->execute('ru'))
-            ->toThrow(InvalidLocaleContextException::class, '[shop]');
+            ->toThrow(InvalidLocaleContextException::class, '[zz_Shop]');
 
         expect(storedState())->toBe($before)
             ->and(Localization::locales()->defaultCode())->toBe('en');

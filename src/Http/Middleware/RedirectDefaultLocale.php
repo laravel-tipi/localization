@@ -32,7 +32,7 @@ final readonly class RedirectDefaultLocale
         if (
             ! $this->routing->hideDefaultLocale
             || ! $request->isMethodSafe()
-            || $request->route('locale') !== $this->contexts->default()->defaultCode()
+            || $request->route('locale') !== $this->contexts->routing()->defaultCode()
         ) {
             return $next($request);
         }
@@ -49,7 +49,7 @@ final readonly class RedirectDefaultLocale
         unset($parameters['locale']);
 
         return redirect()->to(
-            $this->urls->route($name, [...$request->query(), ...$parameters], $this->contexts->default()->default()),
+            $this->urls->route($name, [...$request->query(), ...$parameters], $this->contexts->routing()->default()),
             301,
         );
     }

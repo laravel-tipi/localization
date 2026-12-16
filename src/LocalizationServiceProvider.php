@@ -36,6 +36,7 @@ use Tipi\Localization\Repositories\DatabaseLocaleContextRepository;
 use Tipi\Localization\Repositories\DatabaseLocaleRepository;
 use Tipi\Localization\Routing\LocalizedRoutes;
 use Tipi\Localization\Routing\LocalizedUrlGenerator;
+use Tipi\Localization\Routing\RoutingContextResolver;
 use Tipi\Localization\Schemas\LocaleContextMembershipSchema;
 use Tipi\Localization\Schemas\LocaleContextSchema;
 use Tipi\Localization\Schemas\LocaleSchema;
@@ -175,6 +176,7 @@ final class LocalizationServiceProvider extends PackageServiceProvider
         );
 
         // Per request / per queued job: reset by Laravel and Octane.
+        $this->app->singleton(RoutingContextResolver::class);
         $this->app->scoped(LocaleRegistry::class);
         $this->app->scoped(LocaleContexts::class);
         $this->app->scoped(Localization::class);

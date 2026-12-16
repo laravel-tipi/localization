@@ -33,7 +33,7 @@ final readonly class SetLocaleFromRoute
 
     public function handle(Request $request, Closure $next): Response
     {
-        $context = $this->contexts->setCurrent($this->contexts->default()->name);
+        $context = $this->contexts->setCurrent($this->contexts->routing()->name);
 
         $code = $request->route('locale');
 

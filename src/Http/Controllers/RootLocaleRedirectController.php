@@ -29,7 +29,7 @@ final readonly class RootLocaleRedirectController
 
     public function __invoke(Request $request): RedirectResponse
     {
-        $context = $this->contexts->setCurrent($this->contexts->default()->name);
+        $context = $this->contexts->setCurrent($this->contexts->routing()->name);
 
         $locale = $this->routing->negotiateRootLocale
             ? $this->negotiator->negotiate($request, $context)

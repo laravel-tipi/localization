@@ -65,11 +65,35 @@ it('rejects context definitions that break an invariant', function (array $conte
 
     expect(fn () => Localization::context('admin'))->toThrow(InvalidLocaleContextException::class, $message);
 })->with([
-    'missing global default' => [['locales' => ['ka']], 'must contain the global default locale [en]'],
+    'neither the global default nor its own default' => [['locales' => ['ka']], 'does not contain the global default locale [en], so it must name its own default'],
     'default outside context' => [['locales' => ['en', 'ka'], 'default' => 'ru'], 'default locale [ru] is not one of its locales'],
     'unknown locale' => [['locales' => ['en', 'fr']], 'locale [fr] does not exist in the locale registry'],
     'unknown default' => [['default' => 'fr'], 'default locale [fr] is not one of its locales'],
 ]);
+
+it('offers contexts without the global default when they name their own default', function () {
+    $this->useDatabaseLocales(['en', 'ka', 'ru']);
+    $this->configureLocalization(['contexts.definitions' => ['russia' => ['locales' => ['ru', 'ka'], 'default' => 'ru']]]);
+
+    expect(Localization::context('russia')->codes())->toBe(['ka', 'ru'])
+        ->and(Localization::context('russia')->defaultCode())->toBe('ru')
+        ->and(Localization::context('russia')->supports('en'))->toBeFalse();
+});
+
+it('falls back to its first active locale when a context without the global default lost its own default', function () {
+    $this->useDatabaseLocales(['en', 'ka', 'ru'], inactive: ['ru']);
+    $this->configureLocalization(['contexts.definitions' => ['russia' => ['locales' => ['ru', 'ka'], 'default' => 'ru']]]);
+
+    expect(Localization::context('russia')->codes())->toBe(['ka'])
+        ->and(Localization::context('russia')->defaultCode())->toBe('ka');
+});
+
+it('rejects a context none of whose locales is active', function () {
+    $this->useDatabaseLocales(['en', 'ka', 'ru'], inactive: ['ru']);
+    $this->configureLocalization(['contexts.definitions' => ['russia' => ['locales' => ['ru'], 'default' => 'ru']]]);
+
+    Localization::context('russia');
+})->throws(InvalidLocaleContextException::class, 'none of its locales is active');
 
 it('throws for unknown contexts', function () {
     Localization::context('missing');

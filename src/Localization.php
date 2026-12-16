@@ -17,6 +17,7 @@ use Tipi\Localization\Exceptions\UnsupportedLocaleException;
 use Tipi\Localization\Routing\LocalizedRouteName;
 use Tipi\Localization\Routing\LocalizedRouteRegistrar;
 use Tipi\Localization\Routing\LocalizedUrlGenerator;
+use Tipi\Localization\Routing\RoutingContextResolver;
 use Tipi\Support\Locale;
 
 /**
@@ -37,6 +38,7 @@ final readonly class Localization
         private UrlGenerator $url,
         private SwitchRouteConfig $switchRoute,
         private Application $app,
+        private RoutingContextResolver $routingResolver,
     ) {}
 
     /*
@@ -54,6 +56,27 @@ final readonly class Localization
     public function contexts(): LocaleContexts
     {
         return $this->contexts;
+    }
+
+    /**
+     * Choose the locale context of localized routes per request, such as
+     * a market's context. Return null for the default context. Call it
+     * from a service provider's boot(); null removes the resolver.
+     *
+     * @param  (Closure(Request): ?string)|null  $resolver
+     */
+    public function resolveRoutingContextUsing(?Closure $resolver): void
+    {
+        $this->routingResolver->using($resolver);
+        $this->contexts->flush();
+    }
+
+    /**
+     * The context localized routes use for this request.
+     */
+    public function routingContext(): LocaleContext
+    {
+        return $this->contexts->routing();
     }
 
     /**
@@ -190,14 +213,16 @@ final readonly class Localization
         $context = $this->context($context);
         $locale = $context->get($locale);
 
-        $redirect = $context->name === $this->contexts->default()->name
+        $routing = $context->name === $this->contexts->routing()->name;
+
+        $redirect = $routing
             ? $this->currentUrl($locale, absolute: false)
             : null;
 
         return $this->url->route($this->switchRoute->name, array_filter([
             'locale' => $locale->code,
             'redirect' => $redirect ?? $this->request()->getRequestUri(),
-            'context' => $context->name === $this->contexts->default()->name ? null : $context->name,
+            'context' => $routing ? null : $context->name,
         ]));
     }
 
@@ -222,14 +247,14 @@ final readonly class Localization
 
     /**
      * hreflang => absolute URL of the current page for every supported
-     * locale of the default context, plus "x-default". Empty when the
+     * locale of the routing context, plus "x-default". Empty when the
      * current route is not localized.
      *
      * @return Collection<string, string>
      */
     public function alternates(): Collection
     {
-        $context = $this->contexts->default();
+        $context = $this->contexts->routing();
 
         $links = $context->supported()->mapWithKeys(
             fn (Locale $locale): array => [$locale->code => $this->currentUrl($locale)],

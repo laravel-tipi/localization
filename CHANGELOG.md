@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased (0.3.0)
+## Unreleased
+
+### Added
+- Routing context per request: `Localization::resolveRoutingContextUsing(fn (Request $request): ?string => ...)` chooses the locale context of localized routes for a request (a market's context, say); null keeps the default context. Route locales, the hidden default locale and its redirect, root negotiation, URL generation, `alternates()`, `switchUrl()` and the switch endpoint use it. `Localization::routingContext()` and `LocaleContexts::routing()` return it.
+- A context none of whose locales is active throws `InvalidLocaleContextException` when resolved.
+
+### Changed
+- Contexts no longer have to contain the global default locale. A context that leaves it out must name its own default; a context without one still follows the global default, which must be one of its locales. When a context lost its own default and does not offer the global default, its first active locale is its default.
+- `MakeLocaleDefault` no longer adds the new default to every context. Contexts keep their locales; database contexts that followed the global default and don't list the new one get the previous default stored as their own, and config contexts in that situation reject the change (it rejected config contexts not listing the new default before).
+- `LocaleContexts::default()` is the configured default context; localized routes use `LocaleContexts::routing()`, which is the same context unless a resolver chooses another.
+
+## 0.3.0
 
 The database tables are declared with [laravel-tipi/db-schema](https://github.com/laravel-tipi/db-schema) 0.2 instead of published migrations, and the configuration moves to `config/tipi/localization.php` with nested, validated groups. Both are breaking changes; see "Upgrading from 0.2" below.
 

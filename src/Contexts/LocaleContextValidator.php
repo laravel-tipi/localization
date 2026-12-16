@@ -11,7 +11,9 @@ use Tipi\Localization\Support\ContextName;
 /**
  * Enforces the context invariants:
  *
- * 1. a locale list contains the global default locale;
+ * 1. a locale list that leaves out the global default locale names the
+ *    context's own default (otherwise the context follows the global
+ *    default, which must then be one of its locales);
  * 2. a context default belongs to the context;
  * 3. every listed locale exists in the global registry;
  * 4. (before storing) the context default is active.
@@ -51,10 +53,10 @@ final readonly class LocaleContextValidator
 
             $global = $this->locales->defaultCode();
 
-            if (! in_array($global, $definition->locales, true)) {
+            if ($definition->default === null && ! in_array($global, $definition->locales, true)) {
                 throw new InvalidLocaleContextException(
                     $name,
-                    "it must contain the global default locale [{$global}].",
+                    "it does not contain the global default locale [{$global}], so it must name its own default.",
                 );
             }
         }

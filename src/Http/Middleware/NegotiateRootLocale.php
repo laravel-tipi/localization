@@ -39,7 +39,7 @@ final readonly class NegotiateRootLocale
             return $next($request);
         }
 
-        $context = $this->contexts->default();
+        $context = $this->contexts->routing();
         $locale = $this->negotiator->negotiate($request, $context);
 
         $response = $context->isDefault($locale)

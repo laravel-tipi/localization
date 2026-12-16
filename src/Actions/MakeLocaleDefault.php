@@ -15,10 +15,12 @@ use Tipi\Localization\Models\Locale;
 /**
  * Makes an active locale the global default.
  *
- * Every context must contain the global default. With database contexts
- * the new default is added to each context that lists locales, in the
- * same transaction. With config contexts the change is rejected when a
- * context does not list it (update the config first).
+ * Contexts keep the locales they list and the default they have. A
+ * context without a default of its own follows the global default; when
+ * it does not list the new default, it keeps the one it had: with
+ * database contexts that default is stored for it in the same
+ * transaction, with config contexts the change is rejected (give the
+ * context a "default" in the config first).
  */
 final readonly class MakeLocaleDefault
 {
@@ -50,18 +52,21 @@ final readonly class MakeLocaleDefault
                 throw new InvalidLocaleOperationException("Locale [{$code}] is already the default locale.");
             }
 
-            $missing = $this->contexts->definitions()->reject(
-                fn (LocaleContextDefinition $definition): bool => $definition->includes($code),
+            $model = $this->config->localeModel;
+            $previous = (string) $model::query()->where('is_default', true)->value('code');
+
+            // Contexts that follow the global default but would not support
+            // the new one keep following the current default.
+            $following = $this->contexts->definitions()->filter(
+                fn (LocaleContextDefinition $definition): bool => $definition->default === null && ! $definition->includes($code),
             );
 
-            if ($missing->isNotEmpty() && ! $this->database->contextsAreStored()) {
+            if ($following->isNotEmpty() && ! $this->database->contextsAreStored()) {
                 throw new InvalidLocaleOperationException(
-                    "Locale [{$code}] cannot be the default because these contexts do not include it: "
-                    .$missing->keys()->implode(', ').'. Add it to their "locales" in [tipi.localization.contexts.definitions] first.',
+                    "Locale [{$code}] cannot be the default because these contexts follow the global default and do not include it: "
+                    .$following->keys()->implode(', ').'. Give them a "default" in [tipi.localization.contexts.definitions] first.',
                 );
             }
-
-            $model = $this->config->localeModel;
 
             $model::query()->whereKeyNot($code)->where('is_default', true)->update(['is_default' => false]);
 
@@ -70,11 +75,11 @@ final readonly class MakeLocaleDefault
 
             $this->database->flush();
 
-            foreach ($missing as $definition) {
+            foreach ($following as $definition) {
                 $this->database->saveContext(new LocaleContextDefinition(
                     name: $definition->name,
-                    locales: [...$definition->locales ?? [], $code],
-                    default: $definition->default,
+                    locales: $definition->locales,
+                    default: $previous,
                     required: $definition->required,
                     persisted: true,
                 ));

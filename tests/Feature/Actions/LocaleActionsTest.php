@@ -110,17 +110,21 @@ describe('default locale and contexts', function () {
             ->and(Localization::locales()->defaultCode())->toBe('ka');
     });
 
-    it('adds the new default to every stored or declared context that lists locales, in one transaction', function () {
+    it('keeps every context\'s locales and default, storing the old default for contexts that followed it', function () {
         $this->useDatabaseLocales(['en', 'ka', 'ru']);
-        useDatabaseContexts(['admin' => ['locales' => ['en', 'ka'], 'default' => 'en'], 'shop' => ['locales' => ['en']]]);
+        useDatabaseContexts(['admin' => ['locales' => ['en', 'ka'], 'default' => 'en'], 'shop' => ['locales' => ['en']], 'kiosk' => ['locales' => ['en', 'ru']]]);
         resolve(UpdateLocaleContext::class)->execute('shop', new UpdateLocaleContextData(['en']));
 
         resolve(MakeLocaleDefault::class)->execute('ru');
 
-        expect(Localization::context('admin')->codes())->toBe(['en', 'ka', 'ru'])
+        expect(Localization::context('admin')->codes())->toBe(['en', 'ka'])
             ->and(Localization::context('admin')->defaultCode())->toBe('en')
-            ->and(Localization::context('shop')->codes())->toBe(['en', 'ru'])
-            ->and(Localization::context('web')->includesAllLocales())->toBeTrue();
+            ->and(Localization::context('shop')->codes())->toBe(['en'])
+            ->and(Localization::context('shop')->defaultCode())->toBe('en')
+            ->and(Localization::contexts()->definition('shop')->default)->toBe('en', 'Stored: shop no longer follows the global default.')
+            ->and(Localization::context('kiosk')->defaultCode())->toBe('ru', 'Kiosk lists the new default and keeps following it.')
+            ->and(Localization::contexts()->definition('kiosk')->persisted)->toBeFalse()
+            ->and(Localization::context('web')->defaultCode())->toBe('ru');
     });
 
     it('rejects the change when a config context does not include the new default', function () {
@@ -128,9 +132,19 @@ describe('default locale and contexts', function () {
         $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka']]]]);
 
         expect(fn () => resolve(MakeLocaleDefault::class)->execute('ru'))
-            ->toThrow(InvalidLocaleOperationException::class, 'these contexts do not include it: admin');
+            ->toThrow(InvalidLocaleOperationException::class, 'follow the global default and do not include it: admin');
 
         expect(Localization::locales()->defaultCode())->toBe('en');
+    });
+
+    it('allows it when a config context that does not include the new default has a default of its own', function () {
+        $this->useDatabaseLocales(['en', 'ka', 'ru']);
+        $this->configureLocalization(['contexts.definitions' => ['admin' => ['locales' => ['en', 'ka'], 'default' => 'en']]]);
+
+        resolve(MakeLocaleDefault::class)->execute('ru');
+
+        expect(Localization::context('admin')->codes())->toBe(['en', 'ka'])
+            ->and(Localization::context('admin')->defaultCode())->toBe('en');
     });
 
     it('allows it when every config context includes the new default', function () {
@@ -144,9 +158,10 @@ describe('default locale and contexts', function () {
 
     it('rolls back the default change when a context cannot be updated', function () {
         $this->useDatabaseLocales(['en', 'ka', 'ru']);
-        useDatabaseContexts(['admin' => ['locales' => ['en', 'ka'], 'default' => 'xx']]);
+        // Follows the global default and lists a locale that does not exist.
+        useDatabaseContexts(['admin' => ['locales' => ['en', 'xx']]]);
 
-        expect(fn () => resolve(MakeLocaleDefault::class)->execute('ru'))->toThrow(InvalidLocaleContextException::class, 'not one of its locales');
+        expect(fn () => resolve(MakeLocaleDefault::class)->execute('ru'))->toThrow(InvalidLocaleContextException::class, 'does not exist in the locale registry');
 
         expect(DB::table('locales')->where('is_default', true)->value('code'))->toBe('en')
             ->and(DB::table('locale_contexts')->count())->toBe(0);
